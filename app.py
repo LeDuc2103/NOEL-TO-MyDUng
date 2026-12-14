@@ -11,18 +11,19 @@ from scenes import render_music_widget, render_scene
 # TÙY CHỈNH NỘI DUNG TẠI ĐÂY (anh có thể sửa lời chúc / voucher / tên bất kỳ lúc nào)
 # ============================================================================
 RECIPIENT_NAME = "Nguyễn Hoàng Mỹ Dung"
-SENDER_NAME = "Cường"
+SENDER_NAME = "Văn Túc"
 
-WISH_TEXT = (
-    "Chúc **Mỹ Dung** một mùa Giáng Sinh thật ấm áp, bình an và luôn rạng rỡ như ánh đèn đêm Noel.\n\n"
-    "Cảm ơn em đã luôn ở bên, mang lại thật nhiều tiếng cười và những khoảnh khắc dịu dàng cho anh. "
-    "Mong rằng mọi điều ước nhỏ bé nhất của em trong đêm nay đều trở thành sự thật!"
+WELCOME_TEXT = (
+    "Chào em cô gái mùa đông của anh, hiện tại anh đang rãnh điên nên anh làm cái này cho cho vui "
+    "mong em sẽ xem nó thật vui vẻ và hạnh FUCK nha vì đêm nai anh sẽ Fuck em"
 )
 
+WISH_TEXT = "CHúc em iu lạnh giá được anh ôm đem nay"
+
 LOVE_NOTES = [
-    ("🌟 Điều anh thích nhất", "Nụ cười của em luôn làm mọi mệt mỏi sau giờ làm tan biến hết."),
-    ("☕ Khoảnh khắc bình yên", "Chỉ cần đi cùng em, ăn món em thích, nói chuyện vu vơ là đủ vui cả ngày."),
-    ("❄️ Lời hứa mùa đông", "Dù trời có lạnh đến đâu, anh vẫn luôn là người giữ ấm cho bàn tay em."),
+    ("🌟 Điều anh thích nhất", "thấy em luôn tích cực tràn đầy năng lượng, nhõng nhẽo bánh bèo với anh."),
+    ("☕ Khoảnh khắc bình yên", "Úp mặt vào zú bự của em"),
+    ("❄️ Lời hứa mùa đông", "Giáng sinh có anh iu iu chiều em nè mún j anh cũng chiều á"),
 ]
 
 VOUCHER_ITEMS = [
@@ -147,7 +148,7 @@ st.markdown(
     f'<div class="hero-sub">Gửi tặng <b>{RECIPIENT_NAME}</b> · Hành trình Giáng Sinh nhỏ từ {SENDER_NAME} ❤️</div>',
     unsafe_allow_html=True,
 )
-components.html(render_music_widget(), height=48)
+components.html(render_music_widget(playing=True), height=48)
 
 # Step Progress Indicator
 STEP_LABELS = [
@@ -189,8 +190,7 @@ if cur == 1:
         <div class="glass-card" style="text-align:center;">
           <h3 style="color:#ffe8a3;margin-top:0;">✨ Chào {RECIPIENT_NAME}!</h3>
           <p style="color:#e2e8f0;font-size:1.02rem;line-height:1.6;">
-            Ngoài trời tuyết đang rơi rồi kìa… Anh đã chuẩn bị một đêm Giáng Sinh nhỏ có cây thông,
-            Ông Già Noel, tuần lộc mũi đỏ và 3 hộp quà bí mật chỉ dành riêng cho em.
+            {WELCOME_TEXT}
           </p>
         </div>
         """,
@@ -320,45 +320,44 @@ elif cur == 4:
                 st.rerun()
 
     if 1 in opened:
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-        st.markdown("#### 💌 Quà 1: Lời Chúc Giáng Sinh")
-        st.markdown(WISH_TEXT)
-        st.markdown("</div>", unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="glass-card"><h4 style="color:#ffe8a3;margin-top:0;">💌 Quà 1: Lời Chúc Giáng Sinh</h4>'
+            f'<p style="color:#f8fafc;font-size:1.04rem;line-height:1.6;margin-bottom:0;">{WISH_TEXT}</p></div>',
+            unsafe_allow_html=True,
+        )
 
     if 2 in opened:
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-        st.markdown("#### 📸 Quà 2: Góc Kỷ Niệm Của Hai Đứa")
-        photos_dir = Path(__file__).parent / "photos"
-        photo_files = sorted(
-            p for p in photos_dir.glob("*")
-            if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
-        ) if photos_dir.exists() else []
-        if photo_files:
-            cols = st.columns(min(3, len(photo_files)))
-            for idx, pf in enumerate(photo_files):
-                with cols[idx % len(cols)]:
-                    st.image(str(pf), use_container_width=True, caption=pf.stem.replace("_", " "))
-        else:
-            nc = st.columns(len(LOVE_NOTES))
-            for col, (title, desc) in zip(nc, LOVE_NOTES):
-                with col:
-                    st.markdown(f"**{title}**\n\n{desc}")
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### 📸 Quà 2: Góc Kỷ Niệm Của Hai Đứa")
+            photos_dir = Path(__file__).parent / "photos"
+            photo_files = sorted(
+                p for p in photos_dir.glob("*")
+                if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}
+            ) if photos_dir.exists() else []
+            if photo_files:
+                cols = st.columns(min(3, len(photo_files)))
+                for idx, pf in enumerate(photo_files):
+                    with cols[idx % len(cols)]:
+                        st.image(str(pf), use_container_width=True, caption=pf.stem.replace("_", " "))
+            else:
+                nc = st.columns(len(LOVE_NOTES))
+                for col, (title, desc) in zip(nc, LOVE_NOTES):
+                    with col:
+                        st.markdown(f"**{title}**\n\n{desc}")
 
     if 3 in opened:
-        st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-        st.markdown("#### 🎟️ Quà 3: Voucher Tình Yêu Đặc Biệt")
-        items_md = "\n".join(f"- {it}" for it in VOUCHER_ITEMS)
-        st.markdown(f'<div class="voucher-box">\n\n{items_md}\n\n</div>', unsafe_allow_html=True)
-        st.write("")
-        if not st.session_state.voucher_claimed:
-            if st.button("💖 Chốt nhận toàn bộ Voucher này!", type="primary", use_container_width=True):
-                st.session_state.voucher_claimed = True
-                st.balloons()
-                st.rerun()
-        else:
-            st.success(f"🎉 Đã chốt đơn thành công! {SENDER_NAME} sẽ thực hiện ngay khi {RECIPIENT_NAME} yêu cầu ❤️")
-        st.markdown("</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("#### 🎟️ Quà 3: Voucher Tình Yêu Đặc Biệt")
+            items_md = "\n".join(f"- {it}" for it in VOUCHER_ITEMS)
+            st.markdown(f'<div class="voucher-box">\n\n{items_md}\n\n</div>', unsafe_allow_html=True)
+            st.write("")
+            if not st.session_state.voucher_claimed:
+                if st.button("💖 Chốt nhận toàn bộ Voucher này!", type="primary", use_container_width=True):
+                    st.session_state.voucher_claimed = True
+                    st.balloons()
+                    st.rerun()
+            else:
+                st.success(f"🎉 Đã chốt đơn thành công! {SENDER_NAME} sẽ thực hiện ngay khi {RECIPIENT_NAME} yêu cầu ❤️")
 
     st.write("")
     nav_l, nav_r = st.columns([1, 2])
@@ -378,9 +377,8 @@ elif cur == 4:
 # STEP 5: Pháo Hoa & Thư Tay Giáng Sinh
 # ============================================================================
 elif cur == 5:
-    st.markdown('<div class="glass-card">', unsafe_allow_html=True)
-    st.markdown(FINAL_LETTER)
-    st.markdown("</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        st.markdown(FINAL_LETTER)
 
     c_l, c_m, c_r = st.columns(3)
     with c_l:

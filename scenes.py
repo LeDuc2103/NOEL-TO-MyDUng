@@ -61,8 +61,8 @@ def _base_html(body: str, script: str, height: int = 410) -> str:
 </html>"""
 
 
-def render_music_widget(playing: bool = False) -> str:
-    """Compact Web Audio Jingle Bells music box widget (zero external mp3 needed)."""
+def render_music_widget(playing: bool = True) -> str:
+    """Compact Web Audio Jingle Bells music box widget with auto-start on load / first tap."""
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -87,15 +87,14 @@ def render_music_widget(playing: bool = False) -> str:
 <body>
 <button id="btn" class="{'on' if playing else ''}">
   <span class="dot"></span>
-  <span id="lbl">🎵 Bật nhạc hộp nhạc Noel (Jingle Bells)</span>
+  <span id="lbl">🔊 Đang bật nhạc hộp nhạc Noel (Jingle Bells)</span>
 </button>
 <script>
 (() => {{
   const btn = document.getElementById('btn');
   const lbl = document.getElementById('lbl');
-  let ctx = null, timer = null, playing = false, idx = 0;
+  let ctx = null, timer = null, playing = false, idx = 0, userPaused = false;
 
-  // Jingle Bells + We Wish You a Merry Christmas melody (Hz, beats)
   const N = {{
     C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
     C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99, R:0
@@ -112,7 +111,7 @@ def render_music_widget(playing: bool = False) -> str:
   ];
 
   function playNote(freq, durSec) {{
-    if (!ctx || freq <= 0) return;
+    if (!ctx || ctx.state !== 'running' || freq <= 0) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
@@ -142,22 +141,66 @@ def render_music_widget(playing: bool = False) -> str:
     timer = setTimeout(step, ms);
   }}
 
-  btn.addEventListener('click', () => {{
-    if (!playing) {{
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === 'suspended') ctx.resume();
-      playing = true; idx = 0;
-      btn.classList.add('on');
-      lbl.textContent = '🔊 Đang phát Jingle Bells (bấm để tắt)';
-      step();
+  function setUi(isOn, waiting = false) {{
+    btn.classList.toggle('on', isOn && !waiting);
+    if (isOn && !waiting) lbl.textContent = '🔊 Đang phát Jingle Bells (bấm để tắt)';
+    else if (waiting) lbl.textContent = '🎵 Nhạc Noel sẵn sàng (chạm bất kỳ đâu để phát)';
+    else lbl.textContent = '🔇 Đã tắt nhạc Noel (bấm để bật lại)';
+  }}
+
+  async function startMusic() {{
+    if (userPaused) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!ctx) ctx = new AC();
+    try {{ await ctx.resume(); }} catch {{}}
+    if (ctx.state === 'running') {{
+      if (!playing) {{ playing = true; idx = 0; step(); }}
+      setUi(true, false);
+      detachUnlockers();
     }} else {{
-      playing = false;
-      clearTimeout(timer);
-      btn.classList.remove('on');
-      lbl.textContent = '🎵 Bật nhạc hộp nhạc Noel (Jingle Bells)';
+      setUi(true, true);
+    }}
+  }}
+
+  function stopMusic() {{
+    playing = false;
+    clearTimeout(timer);
+    setUi(false, false);
+  }}
+
+  const onFirstGesture = () => {{ if (!userPaused) startMusic(); }};
+  const targets = [document];
+  try {{ if (window.parent && window.parent.document && window.parent.document !== document) targets.push(window.parent.document); }} catch {{}}
+  function attachUnlockers() {{
+    for (const t of targets) {{
+      for (const ev of ['pointerdown', 'click', 'touchstart', 'keydown']) {{
+        try {{ t.addEventListener(ev, onFirstGesture, {{ passive: true }}); }} catch {{}}
+      }}
+    }}
+  }}
+  function detachUnlockers() {{
+    for (const t of targets) {{
+      for (const ev of ['pointerdown', 'click', 'touchstart', 'keydown']) {{
+        try {{ t.removeEventListener(ev, onFirstGesture); }} catch {{}}
+      }}
+    }}
+  }}
+
+  btn.addEventListener('click', (e) => {{
+    e.stopPropagation();
+    if (playing) {{
+      userPaused = true;
+      stopMusic();
+    }} else {{
+      userPaused = false;
+      startMusic();
     }}
   }});
+
+  if ({'true' if playing else 'false'}) {{
+    attachUnlockers();
+    startMusic();
+  }}
 }})();
 </script>
 </body>
