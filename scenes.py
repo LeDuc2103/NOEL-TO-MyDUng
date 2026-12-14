@@ -61,8 +61,9 @@ def _base_html(body: str, script: str, height: int = 410) -> str:
 </html>"""
 
 
-def render_music_widget(playing: bool = True) -> str:
-    """Compact Web Audio Jingle Bells music box widget with auto-start on load / first tap."""
+def render_music_widget(autoplay: bool = True) -> str:
+    """Compact Web Audio Jingle Bells music box widget with auto-play + first-tap unlock."""
+    auto_js = "true" if autoplay else "false"
     return f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -73,8 +74,8 @@ def render_music_widget(playing: bool = True) -> str:
   button {{
     display: inline-flex; align-items: center; gap: 8px;
     padding: 7px 16px; border-radius: 999px; cursor: pointer;
-    border: 1px solid rgba(255, 214, 120, 0.45);
-    background: linear-gradient(135deg, rgba(22, 43, 86, 0.9), rgba(14, 27, 56, 0.95));
+    border: 1px solid rgba(255, 214, 120, 0.5);
+    background: linear-gradient(135deg, rgba(22, 43, 86, 0.94), rgba(14, 27, 56, 0.96));
     color: #ffe9a8; font-size: 13px; font-weight: 600;
     box-shadow: 0 6px 18px rgba(0,0,0,0.35);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -85,15 +86,17 @@ def render_music_widget(playing: bool = True) -> str:
 </style>
 </head>
 <body>
-<button id="btn" class="{'on' if playing else ''}">
+<button id="btn">
   <span class="dot"></span>
-  <span id="lbl">🔊 Đang bật nhạc hộp nhạc Noel (Jingle Bells)</span>
+  <span id="lbl">🎵 Đang bật nhạc Noel (Jingle Bells)...</span>
 </button>
 <script>
 (() => {{
+  const AUTOPLAY = {auto_js};
   const btn = document.getElementById('btn');
   const lbl = document.getElementById('lbl');
-  let ctx = null, timer = null, playing = false, idx = 0, userPaused = false;
+  const MUTE_KEY = 'noel_mydung_muted';
+  let ctx = null, timer = null, playing = false, idx = 0, unlocked = false;
 
   const N = {{
     C4:261.63, D4:293.66, E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
@@ -141,66 +144,64 @@ def render_music_widget(playing: bool = True) -> str:
     timer = setTimeout(step, ms);
   }}
 
-  function setUi(isOn, waiting = false) {{
-    btn.classList.toggle('on', isOn && !waiting);
-    if (isOn && !waiting) lbl.textContent = '🔊 Đang phát Jingle Bells (bấm để tắt)';
-    else if (waiting) lbl.textContent = '🎵 Nhạc Noel sẵn sàng (chạm bất kỳ đâu để phát)';
-    else lbl.textContent = '🔇 Đã tắt nhạc Noel (bấm để bật lại)';
+  function setUi(isOn, waitingTap) {{
+    btn.classList.toggle('on', isOn && !waitingTap);
+    if (!isOn) lbl.textContent = '🎵 Bật nhạc hộp nhạc Noel (Jingle Bells)';
+    else if (waitingTap) lbl.textContent = '🎵 Chạm màn hình để bật nhạc Noel ✨';
+    else lbl.textContent = '🔊 Đang phát Jingle Bells (bấm để tắt)';
   }}
 
-  async function startMusic() {{
-    if (userPaused) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!ctx) ctx = new AC();
-    try {{ await ctx.resume(); }} catch {{}}
-    if (ctx.state === 'running') {{
-      if (!playing) {{ playing = true; idx = 0; step(); }}
-      setUi(true, false);
-      detachUnlockers();
-    }} else {{
-      setUi(true, true);
+  function startMusic() {{
+    try {{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx) ctx = new AC();
+      const p = ctx.resume ? ctx.resume() : Promise.resolve();
+      playing = true;
+      try {{ sessionStorage.removeItem(MUTE_KEY); }} catch {{}}
+      Promise.resolve(p).then(() => {{
+        if (ctx.state === 'running') {{
+          unlocked = true;
+          setUi(true, false);
+          clearTimeout(timer);
+          step();
+        }} else {{
+          setUi(true, true);
+        }}
+      }}).catch(() => setUi(true, true));
+    }} catch {{
+      setUi(false, false);
     }}
   }}
 
   function stopMusic() {{
     playing = false;
     clearTimeout(timer);
+    try {{ sessionStorage.setItem(MUTE_KEY, '1'); }} catch {{}}
     setUi(false, false);
-  }}
-
-  const onFirstGesture = () => {{ if (!userPaused) startMusic(); }};
-  const targets = [document];
-  try {{ if (window.parent && window.parent.document && window.parent.document !== document) targets.push(window.parent.document); }} catch {{}}
-  function attachUnlockers() {{
-    for (const t of targets) {{
-      for (const ev of ['pointerdown', 'click', 'touchstart', 'keydown']) {{
-        try {{ t.addEventListener(ev, onFirstGesture, {{ passive: true }}); }} catch {{}}
-      }}
-    }}
-  }}
-  function detachUnlockers() {{
-    for (const t of targets) {{
-      for (const ev of ['pointerdown', 'click', 'touchstart', 'keydown']) {{
-        try {{ t.removeEventListener(ev, onFirstGesture); }} catch {{}}
-      }}
-    }}
   }}
 
   btn.addEventListener('click', (e) => {{
     e.stopPropagation();
-    if (playing) {{
-      userPaused = true;
-      stopMusic();
-    }} else {{
-      userPaused = false;
-      startMusic();
-    }}
+    if (!playing || !unlocked) startMusic();
+    else stopMusic();
   }});
 
-  if ({'true' if playing else 'false'}) {{
-    attachUnlockers();
+  // Auto-unlock on first user gesture anywhere in page or parent Streamlit document
+  const unlockOnce = () => {{
+    let muted = false;
+    try {{ muted = sessionStorage.getItem(MUTE_KEY) === '1'; }} catch {{}}
+    if (muted || unlocked) return;
     startMusic();
+  }};
+  for (const ev of ['pointerdown', 'touchstart', 'click', 'keydown']) {{
+    window.addEventListener(ev, unlockOnce, {{ passive: true }});
+    try {{ window.parent?.document?.addEventListener(ev, unlockOnce, {{ passive: true }}); }} catch {{}}
   }}
+
+  let mutedInit = false;
+  try {{ mutedInit = sessionStorage.getItem(MUTE_KEY) === '1'; }} catch {{}}
+  if (AUTOPLAY && !mutedInit) startMusic();
+  else setUi(false, false);
 }})();
 </script>
 </body>
